@@ -92,10 +92,10 @@ path is provably unaffected before every release that touches this code.
 
 ## 7. Productize the native Mali renderer — hardware gate passed
 
-**Result:** DXVK Native 1.9.2b plus d3d8to9 now runs the real Zero Hour menu on
-the TCL's Mali-G57 MC2 at 29–30 FPS and 2200×1440. The engine's existing DDS
-software path handles unsupported DXT1/3/5 textures, so a separate texture
-transcoder was not required.
+**Result:** DXVK Native 1.9.2b plus d3d8to9 now runs the real Zero Hour game on
+the TCL's Mali-G57 MC2. A complete mission was played successfully, and the menu
+holds 29–30 FPS at 2200×1440. The engine's existing DDS software path handles
+unsupported DXT1/3/5 textures, so a separate texture transcoder was not required.
 
 **Next steps:**
 
@@ -103,7 +103,7 @@ transcoder was not required.
 - Run skirmish/replay soak tests and measure memory growth from RGBA expansion.
 - Validate suspend/resume, thermal throttling, and repeated app restarts.
 - Add runtime GPU/driver selection while proving the Adreno lane is unchanged.
-- Promote the prerelease only after those gates pass.
+- Keep collecting extended validation results across more missions and devices.
 
 ## 8. Audio: OpenAL initializes but produces no sound (all Android devices)
 

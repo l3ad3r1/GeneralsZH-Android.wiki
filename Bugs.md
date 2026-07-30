@@ -168,14 +168,15 @@ fallback.
 
 ---
 
-## 🔴 Mali preview needs full gameplay and lifecycle validation
+## ⚠️ Mali extended soak and lifecycle validation
 
-**Affects:** The `v0.4-mali-preview` lane.
+**Affects:** The `v0.4-mali` lane.
 
 **Status:** Main menu rendering, colors, text, textures, touch navigation, D3D8,
-and D3D9 device gates are verified on physical TCL hardware. Full skirmish and
-replay soak, suspend/resume, thermal behavior, and memory growth from DXT-to-RGBA
-expansion remain to be measured before promoting this lane to stable.
+and D3D9 device gates are verified on physical TCL hardware. The device owner
+also completed a full mission successfully without a reported crash or rendering
+failure. Extended replay soak, suspend/resume, thermal behavior, and memory growth
+from DXT-to-RGBA expansion remain to be measured.
 
 ---
 
