@@ -1,10 +1,9 @@
 # Roadmap
 
-Prioritized, in rough execution order. Items 1–7 all concern the TCL/Mali/SwiftShader
-proof of concept (see [Bugs](Bugs) and `docs/WORKDIR/phases/PHASE07_TCL_SWIFTSHADER_PORT.md`);
-item 8 is a pre-existing, unrelated gap. **Success Criterion for every item below:
-the Samsung S24 Ultra build must never regress** — it is the one verified-stable
-target today (`v0.3-android` release).
+Prioritized, in rough execution order. The native Mali hardware gate has passed;
+the work now shifts from feasibility to productization and long-run validation.
+**Success criterion for every item below:** the stable Adreno build must never
+regress.
 
 ---
 
@@ -91,31 +90,20 @@ see Bugs for why that distinction matters) so it only activates on devices that
 actually need it. Add this as an explicit release-gate check: confirm the S24 build
 path is provably unaffected before every release that touches this code.
 
-## 7. Re-evaluate native DXVK 1.10.3 + d3d8to9 — not recommended as a default path
+## 7. Productize the native Mali renderer — hardware gate passed
 
-**Why include it at all:** If item 5's performance pass shows SwiftShader can never
-be made playable on typical Mali-class hardware, this is the alternative that keeps
-hardware-accelerated rendering. It is **not** the current recommendation — it is a
-larger, riskier undertaking on genuinely unexplored ground (DXVK has essentially no
-prior art running on Mali, unlike the well-trodden Adreno path).
+**Result:** DXVK Native 1.9.2b plus d3d8to9 now runs the real Zero Hour menu on
+the TCL's Mali-G57 MC2 at 29–30 FPS and 2200×1440. The engine's existing DDS
+software path handles unsupported DXT1/3/5 textures, so a separate texture
+transcoder was not required.
 
-**What it would require, if pursued:**
-- Backporting the DXVK Android build machinery (currently built against DXVK 2.6)
-  onto DXVK 1.10.3, the last version that targets Vulkan 1.1-class devices — a
-  substantial porting effort in its own right, since the WSI layer changed
-  significantly between 1.x and 2.x.
-- Integrating **d3d8to9** (a separate translation layer) since DXVK 1.10.3 has no
-  native d3d8 frontend (that only exists in DXVK 2.x).
-- A from-scratch BC texture handling layer, since Mali has zero hardware BC support
-  at any driver version (see Bugs) — either decode BC→RGBA8 on upload (favorable
-  given the device's typically large unified memory), or transcode BC→ASTC (Mali's
-  native compressed format, lower memory but more transcode work).
-- Workarounds for several Vulkan extensions DXVK 1.10.3 assumes that Mali drivers
-  lack (`VK_EXT_vertex_attribute_divisor`, `VK_EXT_depth_clip_enable`,
-  `VK_EXT_robustness2`, `VK_EXT_shader_demote_to_helper_invocation`).
-- Re-applying the swapchain-recreate-on-`VK_SUBOPTIMAL_KHR` lesson from the S24 work
-  — Mali-based tablets are typically portrait-native panels too, so the same
-  landscape/transform mismatch would need the same fix.
+**Next steps:**
+
+- Turn the pinned patch sets into a normal, automated Android product flavor.
+- Run skirmish/replay soak tests and measure memory growth from RGBA expansion.
+- Validate suspend/resume, thermal throttling, and repeated app restarts.
+- Add runtime GPU/driver selection while proving the Adreno lane is unchanged.
+- Promote the prerelease only after those gates pass.
 
 ## 8. Audio: OpenAL initializes but produces no sound (all Android devices)
 

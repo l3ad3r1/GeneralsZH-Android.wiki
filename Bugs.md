@@ -51,7 +51,7 @@ swapchain recreations, versus a prior survival time of 6–260 seconds.
 
 ---
 
-## ⚠️ ARM Mali GPUs cap at Vulkan 1.1 — DXVK (2.6) requires Vulkan 1.3
+## ✅ Fixed — Mali Vulkan 1.1 cannot run the normal DXVK 2.6 lane
 
 **Affects:** Any device with an ARM Mali GPU (confirmed on Mali-G57 / MediaTek
 MT8781, "Helio G99"-class SoCs). Does not affect Adreno (Qualcomm) devices.
@@ -68,20 +68,21 @@ driver's actual `VkPhysicalDeviceProperties.apiVersion` is 1.1.177; the bundled 
 fork requires 1.3. **No driver update can fix this on Mali** — see the next bug,
 which is the same root cause with no possible fix at all.
 
-**Workaround:** SwiftShader (software Vulkan 1.3) substituted as DXVK's Vulkan
-backend. See `PHASE07_TCL_SWIFTSHADER_PORT.md` for the full technique. This is a
-proof of concept, not yet in the shipped build — see Roadmap.
+**Fix:** The Mali preview uses DXVK Native 1.9.2b and d3d8to9 on the real Mali
+Vulkan driver. Unsupported optional device features are no longer requested,
+and persistent `VK_SUBOPTIMAL_KHR` presentation is accepted instead of
+rebuilding the swapchain every frame. Verified on a TCL NXTPAPER 9469X at
+29–30 FPS in the animated main menu.
 
 ---
 
-## 🔴 ARM Mali GPUs have zero BC/DXT texture support (permanent hardware limitation)
+## ⚠️ Workaround — Mali GPUs have no BC/DXT texture support
 
 **Affects:** Every ARM Mali GPU generation, as an IP-level limitation — not specific
 to the G57 or to this driver version.
 
-**Symptom:** Would appear as missing/black/garbled textures if device creation
-somehow succeeded (in practice, the bug above prevents reaching this point on
-current Mali devices).
+**Symptom:** Directly uploading the game's DXT-compressed DDS textures would
+produce missing or invalid textures.
 
 **Root cause:** Measured via the same native probe: `BC1_RGB_UNORM`, `BC1_RGBA_UNORM`,
 `BC2_UNORM`, and `BC3_UNORM` all report `optimalTilingFeatures = 0` on Mali — not
@@ -90,11 +91,11 @@ ships DXT-compressed `.dds` textures throughout its `.big` archives. **This cann
 fixed by a driver update; it is an ARM Mali hardware/IP limitation with no
 exceptions across any Mali generation.**
 
-**Workaround:** SwiftShader decodes BC in software as part of its software Vulkan
-implementation, resolving this at the same time as the Vulkan-version gap above. A
-native-driver fix (if ever pursued — see Roadmap's "not recommended" DXVK 1.10.3
-path) would need its own from-scratch BC→ETC2/ASTC transcode or BC→RGBA
-decode-on-upload layer.
+**Workaround:** The legacy renderer reports DXT1/3/5 unavailable through D3D8/9.
+That activates the engine's existing `DDSFileClass::Copy_Level_To_Surface`
+software decoder, expanding textures before RGBA upload. Correct textures and
+colors are verified on the TCL. The remaining risk is increased memory use;
+long skirmish/replay soak testing is tracked as follow-up work.
 
 ---
 
@@ -151,19 +152,30 @@ path works correctly rather than crashing or rendering incorrectly.
 
 ---
 
-## 🔴 Software-rendered (SwiftShader) performance is far below playable
+## 🔴 SwiftShader fallback performance is below playable
 
 **Affects:** The TCL/SwiftShader proof-of-concept build only.
 
-**Symptom:** ~1 FPS against a 30 FPS target observed at the main menu on a MediaTek
-Helio G99 (2×Cortex-A76 + 6×Cortex-A55). Skirmish/campaign performance (much heavier
-draw load) is untested and expected to be worse.
+**Symptom:** Roughly 5–8 FPS against a 30 FPS target at the main menu on a
+MediaTek Helio G99. Skirmish/campaign performance is untested and expected to
+be worse.
 
 **Root cause:** This is CPU software rasterization, not a bug — SwiftShader trades
-correctness/portability for raw throughput, and this SoC's CPU is not designed for
-that workload. Not something a code fix resolves; see Roadmap for mitigation
-options (resolution/quality defaults) and the DXVK 1.10.3 alternative, which is a
-separate significant undertaking rather than a quick win.
+correctness/portability for raw throughput, and this SoC's CPU is not designed
+for that workload. The native DXVK 1.9.2b Mali preview is now the recommended
+path for the tested TCL; SwiftShader remains a compatibility and diagnostic
+fallback.
+
+---
+
+## 🔴 Mali preview needs full gameplay and lifecycle validation
+
+**Affects:** The `v0.4-mali-preview` lane.
+
+**Status:** Main menu rendering, colors, text, textures, touch navigation, D3D8,
+and D3D9 device gates are verified on physical TCL hardware. Full skirmish and
+replay soak, suspend/resume, thermal behavior, and memory growth from DXT-to-RGBA
+expansion remain to be measured before promoting this lane to stable.
 
 ---
 
