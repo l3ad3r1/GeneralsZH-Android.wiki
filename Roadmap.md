@@ -15,7 +15,7 @@ the only fully playable configuration today.
 
 ---
 
-## 1. Root-cause the DXVK 2.6 allocator crash (no longer blocking)
+## 1. Root-cause the DXVK 2.6 allocator crash (optional — issue closed)
 
 **Why:** Worked around rather than fixed — v0.11 sidesteps it by shipping 1.9.2b
 everywhere. Both engines die in
@@ -38,8 +38,11 @@ allocator, not the engine, the GPU or the driver.
 1.9.2b and drops the Mali/Vulkan split entirely — one APK, one DXVK. Adreno is
 playable as a result.
 
-**Remaining:** root-cause DXVK 2.6 separately, at whatever priority it deserves
-now that nothing depends on it. Diff `DxvkResourceAllocationPool` between 2.6
+**Remaining (issue #4 is closed as avoided, not fixed):** root-cause DXVK 2.6
+separately, at whatever priority it deserves now that nothing depends on it. One
+loose end worth picking up cheaply: **Generals on Adreno was never re-tested
+under 1.9.2b** — it crashed there under 2.6 via the swapchain path, and only
+Zero Hour was exercised afterwards. Diff `DxvkResourceAllocationPool` between 2.6
 and 1.9.2b; `0x2000000001` is a corrupt or uninitialised value, not exhaustion.
 Check upstream DXVK for a known fix first. Worth revisiting only if 2.6 offers
 something 1.9.2b does not — which has never been measured.

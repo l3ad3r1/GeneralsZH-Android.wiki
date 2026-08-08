@@ -9,7 +9,7 @@ per-issue investigations live in `docs/STATE.md` and `docs/port/`.
 
 ---
 
-## 🔴 DXVK 2.6 crashes before gameplay on Adreno — both engines
+## ⚠️ Avoided — DXVK 2.6 crashes before gameplay on Adreno (both engines)
 
 **Affects:** The Vulkan build (DXVK 2.6) on Galaxy S24 Ultra / Adreno 750.
 Reproduced on v0.10. The Mali build (DXVK Native 1.9.2b) is unaffected.
@@ -54,10 +54,16 @@ held 30 FPS with zero fatal signals.
 That rules out the engine, Adreno itself, the Vulkan 1.3 driver and memory
 pressure. The fault is in DXVK 2.6's allocator path specifically.
 
-**Status:** Open as a DXVK question, but **no longer blocking** — as of v0.11
-every device ships DXVK Native 1.9.2b and the Mali/Vulkan split is gone, so
-Adreno plays. [Issue #4](https://github.com/l3ad3r1/GeneralsZH-Android/issues/4)
-remains open to root-cause what 2.6 introduced.
+**Status:** ⚠️ **Avoided, not fixed.** v0.11 ships DXVK Native 1.9.2b on every
+device and drops the Mali/Vulkan split, so nothing depends on the crashing path
+any more and Adreno plays. [Issue #4](https://github.com/l3ad3r1/GeneralsZH-Android/issues/4)
+is closed on that basis.
+
+The 2.6 bug itself is untouched. If 2.6 is ever revisited — for a feature 1.9.2b
+lacks, or a device it cannot drive — this comes straight back, and the notes
+above are the starting point. Also untested: **Generals** on Adreno under
+1.9.2b. It crashed there under 2.6 via the swapchain path, and only Zero Hour
+was exercised on that device afterwards.
 
 ---
 
