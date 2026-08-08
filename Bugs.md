@@ -43,6 +43,27 @@ all-zero surface. Fixed in v0.10; full investigation in
 
 ---
 
+## ⚠️ Loose files in a mod directory are ignored
+
+**Affects:** Any mod shipping content outside a `.gib`/`.big` archive.
+
+**Symptom:** The engine reads only archives and videos from a `-mod` directory,
+so loose files are silently skipped — no error, the content simply is not there.
+
+**Impact by mod:**
+- **Project Raptor** — ships `Data/Scripts/SkirmishScripts.scb` loose (3.3 MB of
+  skirmish AI), so the AI may not work.
+- **Generals Continue** — much less affected than first assumed. Its campaigns,
+  maps and INI are all inside `.gib` and load fine (28 USA, 23 GLA, 20 China
+  campaign missions plus 12 Generals Challenge maps, all verified present and
+  the missions tested working). Only 116 loose files under `Data/` are skipped,
+  mostly campaign `.bik` cinematics — so the symptom is missing mission videos,
+  not missing missions.
+- Mods packing everything into `.gib` (Rise of the Reds, ShockWave) are
+  unaffected.
+
+---
+
 ## ⚠️ Mali extended soak and lifecycle validation
 
 **Affects:** The `v0.4-mali` lane.

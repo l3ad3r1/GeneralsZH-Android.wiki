@@ -44,6 +44,18 @@ closed).
 with their own menus, factions, UI and skirmishes, and there is an in-app mod
 downloader. RotR's black-building bug is fixed as of v0.10.
 
+**Generals Continue** carries both the original Generals and the Zero Hour
+campaigns, running on the Zero Hour engine — 28 USA, 23 GLA and 20 China
+missions plus the 12 Generals Challenge maps, all inside `.gib`. Missions are
+tested working. It supersedes installing the original Generals game data
+separately.
+
+One caveat: the engine reads only archives and videos from a `-mod` directory,
+so a mod's loose files are ignored. For Generals Continue that means the
+campaign `.bik` cinematics under `Data/Movies/` do not play — the missions
+themselves are unaffected. Project Raptor is hit harder, since its skirmish AI
+script ships loose.
+
 ## Deeper technical writeups
 
 `docs/STATE.md` in the repo is the working-state summary — read it before picking
