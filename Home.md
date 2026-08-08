@@ -35,8 +35,8 @@ gameplay on Adreno while 1.9.2b plays on both GPUs tested.
 
 Both devices play on v0.11. The S24's earlier "menu only" status was never a
 hardware limit — it was the DXVK version the Vulkan build shipped, and moving
-everything to 1.9.2b resolved it. Issue #4 stays open to root-cause DXVK 2.6
-itself, but it no longer blocks anyone.
+everything to 1.9.2b resolved it ([#4](https://github.com/l3ad3r1/GeneralsZH-Android/issues/4),
+closed).
 
 ## Mods
 
