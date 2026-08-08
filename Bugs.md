@@ -54,9 +54,10 @@ held 30 FPS with zero fatal signals.
 That rules out the engine, Adreno itself, the Vulkan 1.3 driver and memory
 pressure. The fault is in DXVK 2.6's allocator path specifically.
 
-**Status:** Open — [issue #4](https://github.com/l3ad3r1/GeneralsZH-Android/issues/4).
-The S24 is **not** hardware-limited: it is limited by the DXVK version the Vulkan
-build ships. Adreno owners can play today by using the Mali build.
+**Status:** Open as a DXVK question, but **no longer blocking** — as of v0.11
+every device ships DXVK Native 1.9.2b and the Mali/Vulkan split is gone, so
+Adreno plays. [Issue #4](https://github.com/l3ad3r1/GeneralsZH-Android/issues/4)
+remains open to root-cause what 2.6 introduced.
 
 ---
 

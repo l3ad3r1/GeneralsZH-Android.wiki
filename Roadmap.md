@@ -15,9 +15,10 @@ the only fully playable configuration today.
 
 ---
 
-## 1. Fix the Adreno / DXVK 2.6 crash — biggest loss of device coverage
+## 1. Root-cause the DXVK 2.6 allocator crash (no longer blocking)
 
-**Why:** The shipped Vulkan build cannot reach gameplay on Adreno. Both engines die in
+**Why:** Worked around rather than fixed — v0.11 sidesteps it by shipping 1.9.2b
+everywhere. Both engines die in
 `dxvk::DxvkResourceAllocationPool::alloc()` at fault address `0x2000000001`,
 Zero Hour entering skirmish setup and Generals on swapchain creation. Adreno is
 the mainstream Android GPU, so this is the single biggest limit on who can
@@ -33,14 +34,15 @@ libraries) reaches skirmish setup, starts a match, and held 30 FPS through a
 4:42 soak with no fatal signals. So the fault is specific to DXVK 2.6's
 allocator, not the engine, the GPU or the driver.
 
-**Plan:**
-- **Decide the build split.** "Vulkan 1.3 → DXVK 2.6, Mali → 1.9.2b" is looking
-  like the wrong axis: 1.9.2b works on both GPUs tested and 2.6 works on
-  neither. Shipping 1.9.2b everywhere would make Adreno playable immediately.
-  What DXVK 2.6 buys us needs to be stated before keeping it.
-- **Root-cause 2.6 separately.** Diff `DxvkResourceAllocationPool` between 2.6
-  and 1.9.2b; `0x2000000001` is a corrupt or uninitialised value, not
-  exhaustion. Check upstream DXVK for a known fix first.
+**Build split: decided and shipped.** v0.11 moves every device to DXVK Native
+1.9.2b and drops the Mali/Vulkan split entirely — one APK, one DXVK. Adreno is
+playable as a result.
+
+**Remaining:** root-cause DXVK 2.6 separately, at whatever priority it deserves
+now that nothing depends on it. Diff `DxvkResourceAllocationPool` between 2.6
+and 1.9.2b; `0x2000000001` is a corrupt or uninitialised value, not exhaustion.
+Check upstream DXVK for a known fix first. Worth revisiting only if 2.6 offers
+something 1.9.2b does not — which has never been measured.
 
 **Tracked as** [issue #4](https://github.com/l3ad3r1/GeneralsZH-Android/issues/4).
 
@@ -58,14 +60,15 @@ long sessions under thermal load. This is the gate on calling the Mali build
 **Tracked as** [issue #1](https://github.com/l3ad3r1/GeneralsZH-Android/issues/1)
 and [issue #2](https://github.com/l3ad3r1/GeneralsZH-Android/issues/2).
 
-## 3. Productize the Mali build flavor
+## 3. Productize the build flavor
 
-**Why:** The Mali APK is still assembled by a packaging script that grafts DXVK
+**Why:** The APK is still assembled by a packaging script that grafts DXVK
 Native 1.9.2b onto a fresh Gradle build. It works and it is guarded
 (`--require-dex-string`), but it is a manual step outside the normal build.
 
-**Plan:** turn the pinned patch sets into a real Android product flavor so both
-variants come out of one `assembleRelease`.
+**Now simpler:** with the Mali/Vulkan split gone there is only one output to
+produce, so this is a matter of making `assembleRelease` emit the shipping APK
+directly rather than reconciling two flavors.
 
 **Tracked as** [issue #3](https://github.com/l3ad3r1/GeneralsZH-Android/issues/3).
 

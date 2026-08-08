@@ -10,38 +10,33 @@ Both engines — Zero Hour and the original Generals — ship in one APK.
 
 ## Current release
 
-**v0.10** (08/08/2026) — two builds, one per GPU class:
+**v0.11** (08/08/2026) — **one APK for every device**, on DXVK Native 1.9.2b:
+[download](https://github.com/l3ad3r1/GeneralsZH-Android/releases/tag/v0.11)
 
-| Build | For | Download |
-|---|---|---|
-| Mali | Vulkan 1.1 / Mali-G57 class, DXVK Native 1.9.2b | [v0.10-mali](https://github.com/l3ad3r1/GeneralsZH-Android/releases/tag/v0.10-mali) |
-| Vulkan | Vulkan 1.3, DXVK 2.6 | [v0.10-vulkan](https://github.com/l3ad3r1/GeneralsZH-Android/releases/tag/v0.10-vulkan) |
+The old Mali/Vulkan split is gone. It existed only to give Vulkan 1.3 devices
+DXVK 2.6, and that turned out to be the wrong dividing line — 2.6 crashes before
+gameplay on Adreno while 1.9.2b plays on both GPUs tested.
 
 > **Never uninstall to upgrade** — that deletes `Android/data/me.generalsx.zh/`
 > including your GameData. Install over the top with `adb install -r`.
 >
-> v0.10 raised `versionCode` from 1 to 10, so **older builds can no longer be
-> installed over it**. Going back now needs an uninstall, which costs GameData.
+> **Signature note:** v0.11 is signed with the project release key. If your
+> install came from a **Vulkan** build (v0.10-vulkan or earlier) it was signed
+> with a different key, so `install -r` will fail and the only way past is an
+> uninstall — which costs GameData. Back up first. Upgrading from a Mali build,
+> or installing fresh, is unaffected.
 
 ## Verified device status
 
 | Device | GPU / stack | Status |
 |---|---|---|
 | TCL NXTPAPER (9469X) | Mali-G57 MC2, Vulkan 1.1.177, DXVK Native 1.9.2b | ✅ **Playable** — full missions and skirmish, mods, menu 29–30 FPS at 2200×1440 |
-| Samsung Galaxy S24 Ultra | Adreno 750, Vulkan 1.3 | ⚠️ **Use the Mali build** — playable on DXVK Native 1.9.2b; the Vulkan build's DXVK 2.6 crashes before gameplay ([#4](https://github.com/l3ad3r1/GeneralsZH-Android/issues/4)) |
+| Samsung Galaxy S24 Ultra | Adreno 750, Vulkan 1.3 | ✅ **Playable** on v0.11 — skirmish at 30 FPS. Was menu-only while the Vulkan build shipped DXVK 2.6 ([#4](https://github.com/l3ad3r1/GeneralsZH-Android/issues/4)) |
 
-The S24 was previously listed here as stable against a much older build. On
-v0.10's **Vulkan** build it reaches the main menu and dies entering a skirmish —
-not a v0.10 regression, confirmed present in v0.9's engine by A/B on the same
-device.
-
-But that is a DXVK problem, not a hardware one. The two v0.10 APKs differ only in
-their DXVK libraries, and with **DXVK Native 1.9.2b the S24 plays** — skirmish
-setup, a running match, 30 FPS, four-minute soak clean. So the "Vulkan 1.3" build
-is currently the *worse* choice on a Vulkan 1.3 device.
-
-**Recommendation until #4 is fixed: use the Mali build on both devices.** On the
-S24 it needs re-signing with the keystore that device's install was made with.
+Both devices play on v0.11. The S24's earlier "menu only" status was never a
+hardware limit — it was the DXVK version the Vulkan build shipped, and moving
+everything to 1.9.2b resolved it. Issue #4 stays open to root-cause DXVK 2.6
+itself, but it no longer blocks anyone.
 
 ## Mods
 
