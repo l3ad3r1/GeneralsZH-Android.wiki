@@ -59,11 +59,14 @@ device and drops the Mali/Vulkan split, so nothing depends on the crashing path
 any more and Adreno plays. [Issue #4](https://github.com/l3ad3r1/GeneralsZH-Android/issues/4)
 is closed on that basis.
 
+Both approach paths into the faulting allocator are clear under 1.9.2b on both
+GPUs tested — the constant-buffer/text one (Zero Hour, plays) and the swapchain
+one (Generals, reaches the mission intro, which is its normal ceiling on every
+device).
+
 The 2.6 bug itself is untouched. If 2.6 is ever revisited — for a feature 1.9.2b
 lacks, or a device it cannot drive — this comes straight back, and the notes
-above are the starting point. Also untested: **Generals** on Adreno under
-1.9.2b. It crashed there under 2.6 via the swapchain path, and only Zero Hour
-was exercised on that device afterwards.
+above are the starting point.
 
 ---
 

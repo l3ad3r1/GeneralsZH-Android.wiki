@@ -31,7 +31,7 @@ gameplay on Adreno while 1.9.2b plays on both GPUs tested.
 | Device | GPU / stack | Status |
 |---|---|---|
 | TCL NXTPAPER (9469X) | Mali-G57 MC2, Vulkan 1.1.177, DXVK Native 1.9.2b | ✅ **Playable** — full missions and skirmish, mods, menu 29–30 FPS at 2200×1440 |
-| Samsung Galaxy S24 Ultra | Adreno 750, Vulkan 1.3 | ✅ **Playable** on v0.11 — skirmish at 30 FPS. Was menu-only while the Vulkan build shipped DXVK 2.6 ([#4](https://github.com/l3ad3r1/GeneralsZH-Android/issues/4)) |
+| Samsung Galaxy S24 Ultra | Adreno 750, Vulkan 1.3 | ✅ **Playable** on v0.11 — Zero Hour skirmish at 30 FPS, Generals reaches the mission intro. Was menu-only while the Vulkan build shipped DXVK 2.6 ([#4](https://github.com/l3ad3r1/GeneralsZH-Android/issues/4)) |
 
 Both devices play on v0.11. The S24's earlier "menu only" status was never a
 hardware limit — it was the DXVK version the Vulkan build shipped, and moving
