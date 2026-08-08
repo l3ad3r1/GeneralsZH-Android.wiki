@@ -37,8 +37,26 @@ byte-identical, so the engine was the sole variable.
 `0x2000000001` is not a plausible heap pointer, so the pool is being handed a
 corrupt or uninitialised value rather than running out of memory.
 
+**The DXVK version is the whole story.** The v0.10 Mali and Vulkan APKs differ in
+exactly two entries — the two DXVK libraries. Everything else, including both
+engine binaries and `classes.dex`, is byte-identical. Re-signing the Mali APK for
+the S24 is therefore a true single-variable test, and with **DXVK Native 1.9.2b
+the S24 plays**: skirmish setup renders, a match starts, and a 4:42 in-match soak
+held 30 FPS with zero fatal signals.
+
+| Step | DXVK 2.6 | DXVK Native 1.9.2b |
+|---|---|---|
+| Boot + main menu | ok | ok |
+| Skirmish setup | **SIGSEGV** | ok |
+| Start a match | not reached | ok |
+| 4-minute soak | not reached | ok, 30 FPS |
+
+That rules out the engine, Adreno itself, the Vulkan 1.3 driver and memory
+pressure. The fault is in DXVK 2.6's allocator path specifically.
+
 **Status:** Open — [issue #4](https://github.com/l3ad3r1/GeneralsZH-Android/issues/4).
-The S24 is a menu-only device until this is fixed.
+The S24 is **not** hardware-limited: it is limited by the DXVK version the Vulkan
+build ships. Adreno owners can play today by using the Mali build.
 
 ---
 

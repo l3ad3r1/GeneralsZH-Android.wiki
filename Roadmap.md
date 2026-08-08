@@ -17,7 +17,7 @@ the only fully playable configuration today.
 
 ## 1. Fix the Adreno / DXVK 2.6 crash — biggest loss of device coverage
 
-**Why:** The S24 Ultra is a menu-only device. Both engines die in
+**Why:** The shipped Vulkan build cannot reach gameplay on Adreno. Both engines die in
 `dxvk::DxvkResourceAllocationPool::alloc()` at fault address `0x2000000001`,
 Zero Hour entering skirmish setup and Generals on swapchain creation. Adreno is
 the mainstream Android GPU, so this is the single biggest limit on who can
@@ -27,12 +27,20 @@ actually play.
 on the same device. `0x2000000001` is not a plausible heap pointer, so the pool
 is receiving a corrupt or uninitialised value rather than exhausting memory.
 
-**Plan:** determine what differs between DXVK 2.6's allocator and the 1.9.2b
-path that Mali uses successfully. Either an allocator change 2.6 introduced, or
-an engine call pattern 2.6 rejects and 1.9.2b tolerated. Cheapest early
-experiment: try the Mali lane's DXVK Native 1.9.2b on the Adreno device — if it
-plays, the fault is specific to 2.6 rather than to the engine, which decides the
-whole approach.
+**First experiment done — 1.9.2b plays on Adreno.** The Mali APK re-signed for
+the S24 (a single-variable test: the two APKs differ only in their DXVK
+libraries) reaches skirmish setup, starts a match, and held 30 FPS through a
+4:42 soak with no fatal signals. So the fault is specific to DXVK 2.6's
+allocator, not the engine, the GPU or the driver.
+
+**Plan:**
+- **Decide the build split.** "Vulkan 1.3 → DXVK 2.6, Mali → 1.9.2b" is looking
+  like the wrong axis: 1.9.2b works on both GPUs tested and 2.6 works on
+  neither. Shipping 1.9.2b everywhere would make Adreno playable immediately.
+  What DXVK 2.6 buys us needs to be stated before keeping it.
+- **Root-cause 2.6 separately.** Diff `DxvkResourceAllocationPool` between 2.6
+  and 1.9.2b; `0x2000000001` is a corrupt or uninitialised value, not
+  exhaustion. Check upstream DXVK for a known fix first.
 
 **Tracked as** [issue #4](https://github.com/l3ad3r1/GeneralsZH-Android/issues/4).
 

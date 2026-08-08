@@ -28,14 +28,20 @@ Both engines — Zero Hour and the original Generals — ship in one APK.
 | Device | GPU / stack | Status |
 |---|---|---|
 | TCL NXTPAPER (9469X) | Mali-G57 MC2, Vulkan 1.1.177, DXVK Native 1.9.2b | ✅ **Playable** — full missions and skirmish, mods, menu 29–30 FPS at 2200×1440 |
-| Samsung Galaxy S24 Ultra | Adreno 750, Vulkan 1.3, DXVK 2.6 | ⚠️ **Menu only** — boots and renders menus on both engines, crashes before gameplay ([#4](https://github.com/l3ad3r1/GeneralsZH-Android/issues/4)) |
+| Samsung Galaxy S24 Ultra | Adreno 750, Vulkan 1.3 | ⚠️ **Use the Mali build** — playable on DXVK Native 1.9.2b; the Vulkan build's DXVK 2.6 crashes before gameplay ([#4](https://github.com/l3ad3r1/GeneralsZH-Android/issues/4)) |
 
-The S24 was previously listed here as stable. That is no longer accurate and was
-in any case recorded against a much older build — on v0.10 it reaches the main
-menu and dies entering a skirmish. The crash is **not** a v0.10 regression; it
-was confirmed present in v0.9's engine by A/B on the same device.
+The S24 was previously listed here as stable against a much older build. On
+v0.10's **Vulkan** build it reaches the main menu and dies entering a skirmish —
+not a v0.10 regression, confirmed present in v0.9's engine by A/B on the same
+device.
 
-The Mali build is the one to use if you have the choice.
+But that is a DXVK problem, not a hardware one. The two v0.10 APKs differ only in
+their DXVK libraries, and with **DXVK Native 1.9.2b the S24 plays** — skirmish
+setup, a running match, 30 FPS, four-minute soak clean. So the "Vulkan 1.3" build
+is currently the *worse* choice on a Vulkan 1.3 device.
+
+**Recommendation until #4 is fixed: use the Mali build on both devices.** On the
+S24 it needs re-signing with the keystore that device's install was made with.
 
 ## Mods
 
