@@ -7,9 +7,8 @@ Native 1.9.2b on the real Mali driver plays full missions and skirmishes, runs
 mods, and holds 29–30 FPS in menus. The Adreno lane has regressed in usefulness:
 it boots and renders menus but reaches no gameplay on DXVK 2.6.
 
-That inverts the old priority order. This roadmap used to be organised around
-getting *any* Mali device working via SwiftShader; that problem was solved a
-different way, and the open work is now Adreno plus productization.
+That inverts the old priority order: the open work is now Adreno plus
+productization, not Mali feasibility.
 
 **Success criterion for every item:** the Mali build must never regress — it is
 the only fully playable configuration today.
@@ -89,18 +88,3 @@ falling back to software DDS expansion would hit. Same for the
 
 **Plan:** offer both back to `fbraz3/GeneralsX`, separated from the
 Android-specific packaging work.
-
----
-
-## Parked — SwiftShader software rasteriser
-
-The original plan for Mali devices was to put SwiftShader in front of DXVK. That
-was superseded: DXVK Native 1.9.2b runs on the real Mali driver and plays the
-game, which is strictly better than a software rasteriser measured at ~1 FPS in
-menus.
-
-The SwiftShader work is not in any shipped build. The findings are kept in
-[Bugs](Bugs) — falsely-advertised Vulkan capabilities, the binary-patch
-integration, the performance measurements — because they are real and would
-matter if the path is ever revived for a device DXVK Native cannot reach. Do not
-treat those entries as current work.

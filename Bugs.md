@@ -4,7 +4,8 @@ Status key: ✅ Fixed &nbsp; ⚠️ Workaround in place, root cause needs a prop
 
 For full raw investigation logs behind any of these, see `WORKLOG.md` and
 `HANDOVER_TCL_NXTPAPER.md` at the repo root, and
-`docs/WORKDIR/phases/PHASE06_ANDROID_PORT.md` / `PHASE07_TCL_SWIFTSHADER_PORT.md`.
+`docs/WORKDIR/phases/PHASE06_ANDROID_PORT.md`. Current working state and the
+per-issue investigations live in `docs/STATE.md` and `docs/port/`.
 
 ---
 
@@ -178,80 +179,10 @@ software decoder, expanding textures before RGBA upload. Correct textures and
 colors are verified on the TCL. The remaining risk is increased memory use;
 long skirmish/replay soak testing is tracked as follow-up work.
 
----
-
-> **The three SwiftShader entries below are parked, not current.** The shipping
-> Mali build uses DXVK Native 1.9.2b + d3d8to9 on the real Mali driver, which
-> passed the hardware gate and plays full missions. SwiftShader was the earlier
-> software-rasteriser attempt and is not in any shipped build. Kept because the
-> findings are real and would matter if that path is ever revived.
-
-## ⚠️ SwiftShader integration is a local binary patch, not a proper build integration
-
-**Symptom:** None visible to a player — internal/process concern.
-
-**Detail:** The current SwiftShader substitution (see PHASE07) works by patching a
-fixed string offset in the shipped `libdxvk_d3d9.so` (`"libvulkan.so"` →
-`"libvk_sw.so"`, same byte length) and bundling a hand-built `libvk_swiftshader.so`.
-This is reproducible but fragile: it must be redone by hand against every new
-`libdxvk_d3d9.so` build, it is not gated by a runtime driver check (so it would need
-manual reapplication to avoid affecting Adreno devices if ever merged as-is), and the
-SwiftShader source patches (see next entry) live only in a local working tree, not a
-repo this project controls.
-
-**Fix path:** See Roadmap items 1 and 3.
-
----
-
-## 🔴 Several SwiftShader Vulkan feature capabilities are falsely advertised
-
-**Affects:** The TCL/SwiftShader proof-of-concept build only.
-
-**Symptom:** Device creation succeeds, but downstream behavior for any code path that
-actually exercises the falsely-advertised feature is unverified and has already
-caused at least one confirmed crash (below). "No crash" does not mean "correct" on
-this build.
-
-**Root cause:** To get DXVK's device creation past `VK_ERROR_FEATURE_NOT_PRESENT`,
-several `VkPhysicalDeviceVulkan11/12/13Features` and extension-feature fields were
-mocked to report `VK_TRUE` in SwiftShader's own source, without SwiftShader actually
-implementing the underlying functionality. One of these (`nullDescriptor` from
-`VK_EXT_robustness2`) was **confirmed** to cause a real crash: DXVK, correctly
-trusting the advertised capability, wrote a descriptor with a null buffer handle,
-and SwiftShader — which has no null-descriptor handling at all — dereferenced it
-(`vk::Buffer::getOffsetPointer` on a null `this`). Fixed by withdrawing the false
-claim and letting DXVK fall back to its own dummy-resource path (which is what the
-feature being *correctly reported unsupported* is for).
-
-**Still falsely advertised, not yet exercised or fixed:**
-- `transformFeedback` / `geometryStreams` (`VK_EXT_transform_feedback`) — SwiftShader
-  has no transform-feedback implementation at all, and `geometryStreams`
-  additionally requires geometry shaders, which SwiftShader also lacks
-  (`geometryShader` reports unsupported in the base feature set).
-- `VK_EXT_extended_dynamic_state3` fields — not implemented; wrong pipeline state
-  could mean garbled or missing geometry if DXVK relies on any of them.
-- `memoryPriority` (`VK_EXT_memory_priority`) — lowest risk, this is hint-only.
-
-**Fix:** Audit the whole mock block in SwiftShader's `libVulkan.cpp` (search for
-"Fake DXVK required features"). For each claimed feature, verify SwiftShader
-actually implements it; if not, report it unsupported and confirm DXVK's fallback
-path works correctly rather than crashing or rendering incorrectly.
-
----
-
-## 🔴 SwiftShader fallback performance is below playable
-
-**Affects:** The TCL/SwiftShader proof-of-concept build only.
-
-**Symptom:** Roughly 5–8 FPS against a 30 FPS target at the main menu on a
-MediaTek Helio G99. Skirmish/campaign performance is untested and expected to
-be worse.
-
-**Root cause:** This is CPU software rasterization, not a bug — SwiftShader trades
-correctness/portability for raw throughput, and this SoC's CPU is not designed
-for that workload. The native DXVK 1.9.2b Mali preview is now the recommended
-path for the tested TCL; SwiftShader remains a compatibility and diagnostic
-fallback.
+**Consequence worth knowing:** because *every* texture goes through that software
+decoder on Mali, any gap in it is fatal rather than cosmetic. That is exactly how
+the black-buildings bug happened — `Get_4x4_Block()` had no DXT3 case, so DXT3
+textures decoded to nothing. See the v0.10 fix above.
 
 ---
 
