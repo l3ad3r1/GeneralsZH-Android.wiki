@@ -1,6 +1,10 @@
 # Known Bugs
 
-Status key: ✅ Fixed &nbsp; ⚠️ Workaround in place, root cause needs a proper fix &nbsp; 🔴 Open
+Status key: ⚠️ Workaround or avoidance in place, root cause not fixed &nbsp; 🔴 Open
+
+Only live issues are listed. Fixed bugs are removed once they ship — the write-ups
+stay in this page's git history, and the ones with a long investigation trail have
+their own docs under `docs/port/` in the repo.
 
 For full raw investigation logs behind any of these, see `WORKLOG.md` and
 `HANDOVER_TCL_NXTPAPER.md` at the repo root, and
@@ -70,122 +74,6 @@ above are the starting point.
 
 ---
 
-## ✅ Fixed — Rise of the Reds buildings rendered solid black (v0.10)
-
-**Affects:** Every Android build before v0.10, RotR only.
-
-**Symptom:** The Russian coal power plant and barracks drew as solid black
-silhouettes while casting correct shadows. Everything else in the mod rendered
-fine.
-
-**Root cause:** `DDSFileClass::Get_4x4_Block()` had **no DXT3 case** — it
-returned without writing anything, so every DXT3 texture reached the GPU as an
-all-zero surface. DXT1 and DXT5 were implemented; DXT2, DXT3 and DXT4 were not.
-
-These devices cannot sample DXT directly, so *every* texture goes through that
-decompression path — which is why it bit here and never on desktop. Only RotR
-was affected because its building textures are DXT3; vanilla and ShockWave are
-DXT1/DXT5 throughout.
-
-**How it was finally caught:** by locking each bound texture at draw time and
-reading its texels back off the GPU, then correlating against the source format
-in the archive — 22/22 DXT1 and 6/6 DXT5 held real data, 5/5 DXT3 were 100%
-zero. Everything the engine *reported* about those textures was healthy
-(`init=1`, `missing=0`, correct dimensions and format) while the surface was
-entirely empty. Full trail in `docs/port/KNOWN_ISSUE_BLACK_MODELS.md`.
-
----
-
-## ✅ Fixed — `-noshadowvolumes` did nothing in release builds (v0.10)
-
-**Affects:** Every release build before v0.10.
-
-**Symptom:** The launcher's "Disable shadow volumes" switch, on by default, had
-no effect. Stencil shadow volumes stayed enabled.
-
-**Root cause:** two independent faults. The command-line entry sat inside
-`#if defined(RTS_DEBUG)`, so in a release build the flag arrived in argv,
-matched no parameter and was skipped. Even with that fixed, two later
-assignments overwrote the value after the command line was parsed —
-`GameLOD::setStaticLODLevel()` from the LOD table, and the `OptionPreferences`
-path from `Options.ini`.
-
-**Fix:** moved the entry out of the debug block, and added an
-`m_shadowsForcedOff` latch that both assignment sites honour.
-
-**Note:** anything previously credited to this switch was not actually caused by
-it — it was inert the whole time.
-
----
-
-## ✅ Fixed — launch crash on every Android device (Scudo double-free)
-
-**Symptom:** App crashes instantly on launch with `Scudo ERROR: invalid chunk state
-when deallocating address ...` / `Fatal signal 6 (SIGABRT)`, regardless of whether
-GameData was found.
-
-**Root cause:** `SDL_GetAndroidExternalStoragePath()` / `InternalStoragePath()` /
-`CachePath()` all return a pointer SDL owns and caches internally (`SDL_strdup`'d
-once, returned again on every subsequent call) — not a fresh allocation. `main()` in
-`SDL3Main.cpp` was calling `SDL_free()` on these five times. That corrupted SDL's
-cache; the next call handed back a poisoned pointer, and Android 14+'s Scudo
-allocator caught the resulting double-free and aborted the process.
-
-**Fix:** Removed all five erroneous `SDL_free()` calls. Landed in `main` at
-`GeneralsMD/Code/Main/SDL3Main.cpp` (commit `a1e461c27`).
-
----
-
-## ✅ Fixed — in-game crash after 1–5 minutes on portrait-native panels (DXVK swapchain race)
-
-**Symptom:** `SIGSEGV` in `dxvk::DxvkResourceAllocationPool::alloc()`, usually during
-the main-menu shellmap cutscene or shortly into a skirmish map load.
-
-**Root cause:** `SDLActivity` derived its own screen orientation at runtime rather
-than respecting the manifest's `landscape` setting. On a portrait-native panel (e.g.
-Galaxy S24 Ultra, TCL NXTPAPER), that orientation mismatch meant the Vulkan surface's
-transform never matched the panel's native rotation, so every `vkQueuePresentKHR`
-returned `VK_SUBOPTIMAL_KHR`. DXVK's presenter treats that as "recreate the
-swapchain" — tens of times per second. That churn reliably lost a free-list race in
-the allocator and crashed.
-
-**Fix:** `SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight")` before
-SDL video init, locking the *reported* orientation to landscape and eliminating the
-transform mismatch (and the recreate storm with it). Landed in `main`
-(`SDL3Main.cpp`, same commit as above). A three-instruction binary patch to the
-shipped `libdxvk_d3d9.so` presenter (treat `VK_SUBOPTIMAL_KHR` as success rather than
-"recreate") is also in the released APK as defense in depth — see `WORKLOG.md`.
-
-Verified: 8+ minute idle-menu soak and full skirmish/campaign play with zero
-swapchain recreations, versus a prior survival time of 6–260 seconds.
-
----
-
-## ✅ Fixed — Mali Vulkan 1.1 cannot run the normal DXVK 2.6 lane
-
-**Affects:** Any device with an ARM Mali GPU (confirmed on Mali-G57 / MediaTek
-MT8781, "Helio G99"-class SoCs). Does not affect Adreno (Qualcomm) devices.
-
-**Symptom:** Engine boots fully — GameData loads, archives load, audio inits — then
-exits cleanly at D3D device creation. `GetAdapterDisplayMode returned
-D3DFMT_UNKNOWN`, and the engine reports its generic "Please make sure you have
-DirectX 8.1 or higher installed" message.
-
-**Root cause:** Measured directly off the device with a native probe (see
-`vkprobe.c`, repo root) rather than trusting Android's `android.hardware.vulkan.*`
-feature flags, which report what the *loader* advertises, not the device. The Mali
-driver's actual `VkPhysicalDeviceProperties.apiVersion` is 1.1.177; the bundled DXVK
-fork requires 1.3. **No driver update can fix this on Mali** — see the next bug,
-which is the same root cause with no possible fix at all.
-
-**Fix:** The Mali preview uses DXVK Native 1.9.2b and d3d8to9 on the real Mali
-Vulkan driver. Unsupported optional device features are no longer requested,
-and persistent `VK_SUBOPTIMAL_KHR` presentation is accepted instead of
-rebuilding the swapchain every frame. Verified on a TCL NXTPAPER 9469X at
-29–30 FPS in the animated main menu.
-
----
-
 ## ⚠️ Workaround — Mali GPUs have no BC/DXT texture support
 
 **Affects:** Every ARM Mali GPU generation, as an IP-level limitation — not specific
@@ -210,7 +98,9 @@ long skirmish/replay soak testing is tracked as follow-up work.
 **Consequence worth knowing:** because *every* texture goes through that software
 decoder on Mali, any gap in it is fatal rather than cosmetic. That is exactly how
 the black-buildings bug happened — `Get_4x4_Block()` had no DXT3 case, so DXT3
-textures decoded to nothing. See the v0.10 fix above.
+textures decoded to nothing, and every DXT3 texture reached the GPU as an
+all-zero surface. Fixed in v0.10; full investigation in
+`docs/port/KNOWN_ISSUE_BLACK_MODELS.md`.
 
 ---
 
@@ -223,31 +113,6 @@ and D3D9 device gates are verified on physical TCL hardware. The device owner
 also completed a full mission successfully without a reported crash or rendering
 failure. Extended replay soak, suspend/resume, thermal behavior, and memory growth
 from DXT-to-RGBA expansion remain to be measured.
-
----
-
-## ✅ Fixed — Audio: OpenAL initialized but produced no sound
-
-**Affects:** Android builds before the audio/video work landed.
-
-**Symptom:** `TheAudio done (musicLoaded=1)` logged successfully during engine
-init; no sound during play.
-
-**Status:** Fixed — audio is recorded as verified in `docs/STATE.md`, alongside
-touch, mouse and video. See `HANDOVER_AUDIO_VIDEO_STREAMING.md` at the repo root
-for the streaming/codec work.
-
----
-
-## ✅ Fixed — placeholder launcher icon
-
-**Symptom:** App icon was a generic gold-star placeholder explicitly marked "replace
-before any public build" in the source.
-
-**Fix:** Replaced with the game's own eagle/shield/sword emblem (sourced from the
-original `GeneralsZH.ico`), adaptive-icon foreground + legacy fallback mipmaps, white
-background. Commit `3e783ca3a` and follow-up `3e783ca3a`/icon-color-correction
-commits on `main`.
 
 ---
 
