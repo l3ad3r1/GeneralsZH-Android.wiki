@@ -8,6 +8,87 @@ For full raw investigation logs behind any of these, see `WORKLOG.md` and
 
 ---
 
+## 🔴 DXVK 2.6 crashes before gameplay on Adreno — both engines
+
+**Affects:** The Vulkan build (DXVK 2.6) on Galaxy S24 Ultra / Adreno 750.
+Reproduced on v0.10. The Mali build (DXVK Native 1.9.2b) is unaffected.
+
+**Symptom:** Boots and renders menus correctly, then `SIGSEGV` at fault address
+`0x2000000001` inside DXVK's allocator before any gameplay is reached.
+
+Two approach paths, one fault — both end in
+`dxvk::DxvkResourceAllocationPool::alloc()`:
+
+- **Zero Hour** — entering skirmish setup, via text rendering:
+  `Render2DSentenceClass::Render` → `DX8Wrapper::Draw` →
+  `D3D9DeviceEx::UpdateFixedFunctionVS` → `D3D9ConstantBuffer::AllocSlice`
+- **Generals** — earlier, on swapchain creation:
+  `DX8Wrapper::End_Scene` → `D3D9SwapChainEx::PresentImage` →
+  `Presenter::createSwapChain` → `DxvkMemoryAllocator::importImageResource`
+
+**Was previously mis-recorded as Generals-only.** Zero Hour is affected too.
+
+**Not a regression.** Confirmed by A/B on device: v0.9's `libmain.so` swapped
+into the v0.10 APK crashes at the same point, same fault address, same
+backtrace, only the BuildId differing. Every other library in the two APKs is
+byte-identical, so the engine was the sole variable.
+
+`0x2000000001` is not a plausible heap pointer, so the pool is being handed a
+corrupt or uninitialised value rather than running out of memory.
+
+**Status:** Open — [issue #4](https://github.com/l3ad3r1/GeneralsZH-Android/issues/4).
+The S24 is a menu-only device until this is fixed.
+
+---
+
+## ✅ Fixed — Rise of the Reds buildings rendered solid black (v0.10)
+
+**Affects:** Every Android build before v0.10, RotR only.
+
+**Symptom:** The Russian coal power plant and barracks drew as solid black
+silhouettes while casting correct shadows. Everything else in the mod rendered
+fine.
+
+**Root cause:** `DDSFileClass::Get_4x4_Block()` had **no DXT3 case** — it
+returned without writing anything, so every DXT3 texture reached the GPU as an
+all-zero surface. DXT1 and DXT5 were implemented; DXT2, DXT3 and DXT4 were not.
+
+These devices cannot sample DXT directly, so *every* texture goes through that
+decompression path — which is why it bit here and never on desktop. Only RotR
+was affected because its building textures are DXT3; vanilla and ShockWave are
+DXT1/DXT5 throughout.
+
+**How it was finally caught:** by locking each bound texture at draw time and
+reading its texels back off the GPU, then correlating against the source format
+in the archive — 22/22 DXT1 and 6/6 DXT5 held real data, 5/5 DXT3 were 100%
+zero. Everything the engine *reported* about those textures was healthy
+(`init=1`, `missing=0`, correct dimensions and format) while the surface was
+entirely empty. Full trail in `docs/port/KNOWN_ISSUE_BLACK_MODELS.md`.
+
+---
+
+## ✅ Fixed — `-noshadowvolumes` did nothing in release builds (v0.10)
+
+**Affects:** Every release build before v0.10.
+
+**Symptom:** The launcher's "Disable shadow volumes" switch, on by default, had
+no effect. Stencil shadow volumes stayed enabled.
+
+**Root cause:** two independent faults. The command-line entry sat inside
+`#if defined(RTS_DEBUG)`, so in a release build the flag arrived in argv,
+matched no parameter and was skipped. Even with that fixed, two later
+assignments overwrote the value after the command line was parsed —
+`GameLOD::setStaticLODLevel()` from the LOD table, and the `OptionPreferences`
+path from `Options.ini`.
+
+**Fix:** moved the entry out of the debug block, and added an
+`m_shadowsForcedOff` latch that both assignment sites honour.
+
+**Note:** anything previously credited to this switch was not actually caused by
+it — it was inert the whole time.
+
+---
+
 ## ✅ Fixed — launch crash on every Android device (Scudo double-free)
 
 **Symptom:** App crashes instantly on launch with `Scudo ERROR: invalid chunk state
@@ -99,6 +180,12 @@ long skirmish/replay soak testing is tracked as follow-up work.
 
 ---
 
+> **The three SwiftShader entries below are parked, not current.** The shipping
+> Mali build uses DXVK Native 1.9.2b + d3d8to9 on the real Mali driver, which
+> passed the hardware gate and plays full missions. SwiftShader was the earlier
+> software-rasteriser attempt and is not in any shipped build. Kept because the
+> findings are real and would matter if that path is ever revived.
+
 ## ⚠️ SwiftShader integration is a local binary patch, not a proper build integration
 
 **Symptom:** None visible to a player — internal/process concern.
@@ -180,16 +267,16 @@ from DXT-to-RGBA expansion remain to be measured.
 
 ---
 
-## 🔴 Audio: OpenAL initializes but produces no sound
+## ✅ Fixed — Audio: OpenAL initialized but produced no sound
 
-**Affects:** All Android builds (S24 Ultra included) — pre-existing, unrelated to
-this session's work.
+**Affects:** Android builds before the audio/video work landed.
 
-**Symptom:** `TheAudio done (musicLoaded=1)` logs successfully during engine init;
-no sound is heard during play.
+**Symptom:** `TheAudio done (musicLoaded=1)` logged successfully during engine
+init; no sound during play.
 
-**Status:** Not investigated this session. Likely an Oboe backend / OpenAL routing
-issue specific to the Android audio glue. See Roadmap.
+**Status:** Fixed — audio is recorded as verified in `docs/STATE.md`, alongside
+touch, mouse and video. See `HANDOVER_AUDIO_VIDEO_STREAMING.md` at the repo root
+for the streaming/codec work.
 
 ---
 
@@ -220,6 +307,41 @@ commits on `main`.
   the data being present and byte-correct. Always `chmod -R 777` the pushed directory
   (or otherwise confirm group readability) after pushing, and re-verify after any
   fresh push.
+- **A texture can report perfectly healthy and still be empty.** Chasing the
+  black buildings, the engine reported the texture bound, `init=1`,
+  `missing=0`, right dimensions, right format — and the GPU surface was 100%
+  zero. Every draw-time property matched a mesh that rendered correctly. The
+  only thing that settled it was locking the texture and reading the actual
+  texels back. When state inspection says "identical" but behaviour differs,
+  stop comparing state and read the bytes.
+- **Bisect with a control, or a null result means nothing.** Two experiments in
+  that investigation returned "still black" and were both misread — one because
+  the override silently never applied, one because it was run in a different
+  build from the experiment it was being compared against. Every override now
+  gets a second, *known-good* target changed the same way in the same build: if
+  the control does not visibly change, the experiment did not run.
+- **`versionCode` bumps are one-way on modern Android.** v0.10 went from 1 to
+  10; older builds can no longer install over it, `-d` is refused for
+  non-debuggable packages, and the only way back is an uninstall that destroys
+  GameData. Plan A/B tests around this before bumping.
+- **To A/B an engine change, graft the old library into the NEW shell.** Keeping
+  the current `versionCode` sidesteps the downgrade block entirely and needs no
+  uninstall. This is the inverse of the release rule (never build a release on
+  an old base — it ships stale `classes.dex`) and is safe precisely because it
+  is only for testing.
+- **Not all app data can be backed up.** `Android/data/<pkg>/files/` contains
+  app-owned subdirectories (mode `770`, app uid) that `adb` as `shell` cannot
+  read, and `run-as` fails on a non-debuggable package. An "uninstall, we have a
+  backup" plan can therefore still lose data — check what is actually readable
+  before relying on it.
+- **Verify diagnostics are stripped from the finished artifact, not the source.**
+  `-DGX_TRACE_MESH` gates a per-mesh trace and a per-texture `LockRect` readback.
+  Grep the built APK for the log tags (`GX-MESH`, `GX-TEXEL`, `GX-STAGE`,
+  `GX-SHADOW`) — all must be zero.
+- **A sleeping screen fakes a passing test.** An automated device run reported
+  "no crash" purely because the display had timed out and the taps went nowhere.
+  `svc power stayon true` for the duration, and screenshot each step rather than
+  trusting a process-is-alive check.
 - **Any binary patch to a shared library must be length-preserving.** Inserting even
   one byte shifts every subsequent ELF offset and breaks `dlopen` outright
   (`.dynamic section header was not found`) — and can silently un-align earlier,

@@ -1,114 +1,106 @@
 # Roadmap
 
-Prioritized, in rough execution order. The native Mali hardware gate has passed;
-the work now shifts from feasibility to productization and long-run validation.
-**Success criterion for every item below:** the stable Adreno build must never
-regress.
+Prioritized, in rough execution order.
+
+**Where things stand (v0.10, 08/08/2026):** the Mali lane is the good one — DXVK
+Native 1.9.2b on the real Mali driver plays full missions and skirmishes, runs
+mods, and holds 29–30 FPS in menus. The Adreno lane has regressed in usefulness:
+it boots and renders menus but reaches no gameplay on DXVK 2.6.
+
+That inverts the old priority order. This roadmap used to be organised around
+getting *any* Mali device working via SwiftShader; that problem was solved a
+different way, and the open work is now Adreno plus productization.
+
+**Success criterion for every item:** the Mali build must never regress — it is
+the only fully playable configuration today.
 
 ---
 
-## 1. Vendor the patched SwiftShader source into a repo this project controls
+## 1. Fix the Adreno / DXVK 2.6 crash — biggest loss of device coverage
 
-**Why:** The swapchain-advertisement fix (un-guarding two `#ifndef __ANDROID__`
-blocks in SwiftShader's `libVulkan.cpp` / `VkGetProcAddress.cpp`) currently lives
-only in a local working tree on one development machine. It is not reproducible by
-anyone else, not backed up, and not diffable against upstream SwiftShader.
+**Why:** The S24 Ultra is a menu-only device. Both engines die in
+`dxvk::DxvkResourceAllocationPool::alloc()` at fault address `0x2000000001`,
+Zero Hour entering skirmish setup and Generals on swapchain creation. Adreno is
+the mainstream Android GPU, so this is the single biggest limit on who can
+actually play.
 
-**Plan:** Fork `google/swiftshader` (or vendor the specific commit as a submodule,
-matching this project's existing pattern for `references/fbraz3-dxvk`), commit the
-Android swapchain-advertisement patch as a tracked diff, and document the exact
-upstream commit it's based on.
+**Known:** not a v0.10 regression — v0.9's engine crashes identically in an A/B
+on the same device. `0x2000000001` is not a plausible heap pointer, so the pool
+is receiving a corrupt or uninitialised value rather than exhausting memory.
 
-## 2. Audit every SwiftShader feature-capability mock — replace false claims with real fallback
+**Plan:** determine what differs between DXVK 2.6's allocator and the 1.9.2b
+path that Mali uses successfully. Either an allocator change 2.6 introduced, or
+an engine call pattern 2.6 rejects and 1.9.2b tolerated. Cheapest early
+experiment: try the Mali lane's DXVK Native 1.9.2b on the Adreno device — if it
+plays, the fault is specific to 2.6 rather than to the engine, which decides the
+whole approach.
 
-**Why:** The `nullDescriptor` incident (see Bugs) proved that a mocked "supported"
-capability SwiftShader doesn't implement is a live crash risk, not a shortcut — DXVK
-trusts what it's told and has legitimate fallback paths for most of what it might
-need to be told "no" about.
+**Tracked as** [issue #4](https://github.com/l3ad3r1/GeneralsZH-Android/issues/4).
 
-**Plan:** Go through every field set in SwiftShader's "Fake DXVK required features"
-block (`libVulkan.cpp`, search for that comment) one at a time:
-- Confirm whether SwiftShader's engine actually implements the feature.
-- If yes, leave it `VK_TRUE` — it's a real capability, not a mock.
-- If no, set it `VK_FALSE` and verify DXVK's fallback path actually produces correct
-  output for that code path (not just "doesn't crash" — see item in Bugs about
-  transform feedback and geometry-shader-dependent paths in particular).
-- Do this before any further work depends on the current state being reliable.
+## 2. Extended soak, lifecycle and thermal validation on Mali
 
-## 3. Integrate SwiftShader into the CMake/Gradle Android build pipeline
+**Why:** Full missions and skirmishes are verified, but only in short sessions.
+The failure modes that matter for a shipped build — memory growth from
+DXT-to-RGBA expansion, suspend/resume, thermal throttling, repeated restarts —
+are still unmeasured.
 
-**Why:** The current pipeline (binary-patch an already-built `libdxvk_d3d9.so`,
-bundle a hand-built `libvk_sw.so`) is proof-of-concept-grade: manual, easy to
-corrupt (see Bugs — the one-byte ELF insertion incident), and has to be redone by
-hand against every new DXVK build.
+**Plan:** replay soak with memory sampling, background/foreground cycling, and
+long sessions under thermal load. This is the gate on calling the Mali build
+"stable" rather than "playable".
 
-**Plan:** Once item 1 lands, wire SwiftShader as a normal `externalNativeBuild` /
-CMake dependency alongside the existing DXVK build, producing `libvk_sw.so` as a
-first-class build artifact rather than a manually-patched string swap.
+**Tracked as** [issue #1](https://github.com/l3ad3r1/GeneralsZH-Android/issues/1)
+and [issue #2](https://github.com/l3ad3r1/GeneralsZH-Android/issues/2).
 
-## 4. Decide the production Vulkan-loading strategy for Mali devices
+## 3. Productize the Mali build flavor
 
-**Why:** There are two structurally different ways to get SwiftShader in front of
-DXVK, and the current approach (direct `dlopen`, requiring the swapchain-
-advertisement patch from item 1) is one specific choice, not the only option.
+**Why:** The Mali APK is still assembled by a packaging script that grafts DXVK
+Native 1.9.2b onto a fresh Gradle build. It works and it is guarded
+(`--require-dex-string`), but it is a manual step outside the normal build.
 
-**Options:**
-- **Direct `dlopen` (current approach).** Requires the SwiftShader source patch from
-  item 1. Simpler to reason about; no device-level configuration needed.
-- **Android updatable-GPU-driver package.** Register SwiftShader as an updatable
-  driver and let the Android Vulkan *loader* supply swapchain natively over
-  `VK_ANDROID_native_buffer` — no SwiftShader source patch needed at all. Requires a
-  **global device setting change** (`updatable_driver_production_opt_in_apps`),
-  which needs explicit user consent and is harder to package/distribute cleanly.
+**Plan:** turn the pinned patch sets into a real Android product flavor so both
+variants come out of one `assembleRelease`.
 
-**Plan:** Pick one before shipping a Mali build; don't ship both half-implemented.
+**Tracked as** [issue #3](https://github.com/l3ad3r1/GeneralsZH-Android/issues/3).
 
-## 5. Performance pass
+## 4. Loose mod files are not read
 
-**Why:** ~1 FPS at the main menu (measured) is not playable. Skirmish/campaign frame
-rate — a much heavier draw load — is completely untested.
+**Why:** The engine reads only archives and videos from a `-mod` directory, so
+`Data/Scripts/SkirmishScripts.scb` never loads. Affects Generals Continue and
+Project Raptor — their AI may not work. Mods that pack everything into `.gib`
+(Rise of the Reds, ShockWave) are unaffected, which is why this went unnoticed.
 
-**Plan:**
-- Establish sane defaults for software-rendered devices: lower default `Resolution`
-  in `Options.ini`, more aggressive `TextureReduction`, consider `ShellMapOn = No`
-  by default on this path to reduce menu-scene load.
-- Run an actual skirmish-map soak test — menu-only FPS is not representative of real
-  gameplay load, and is not a valid basis for a go/no-go call on this whole approach.
-- If frame rate remains far below playable after tuning, that's the signal to
-  seriously weigh item 7 (the DXVK 1.10.3 path) rather than continuing to invest in
-  the SwiftShader path's performance.
+## 5. Audit the release path for silently-inert switches
 
-## 6. Runtime device/driver gating
+**Why:** `-noshadowvolumes` shipped for several releases doing nothing — its
+command-line entry was inside `#if defined(RTS_DEBUG)`, and two later
+assignments would have overwritten it anyway. It is unlikely to be the only
+launcher option with that shape.
 
-**Why:** Whatever ships must never touch the S24 Ultra's (or any Adreno device's)
-native-driver path — that is the one thing in this whole project that is fully
-verified working today.
+**Plan:** for each launcher switch, confirm on device that the flag reaches the
+engine *and* survives to the point of use. A flag that parses is not a flag that
+takes effect.
 
-**Plan:** Gate the SwiftShader substitution behind a runtime Vulkan-version probe
-(query the real device driver, as `vkprobe.c` does, not the Android feature flags —
-see Bugs for why that distinction matters) so it only activates on devices that
-actually need it. Add this as an explicit release-gate check: confirm the S24 build
-path is provably unaffected before every release that touches this code.
+## 6. Upstream the genuine engine fixes
 
-## 7. Productize the native Mali renderer — hardware gate passed
+**Why:** The DXT2/DXT3/DXT4 decode gap in `DDSFileClass::Get_4x4_Block()` is not
+Android-specific — it is a real hole in the shared W3D code that any platform
+falling back to software DDS expansion would hit. Same for the
+`-noshadowvolumes` release-build gap.
 
-**Result:** DXVK Native 1.9.2b plus d3d8to9 now runs the real Zero Hour game on
-the TCL's Mali-G57 MC2. A complete mission was played successfully, and the menu
-holds 29–30 FPS at 2200×1440. The engine's existing DDS software path handles
-unsupported DXT1/3/5 textures, so a separate texture transcoder was not required.
+**Plan:** offer both back to `fbraz3/GeneralsX`, separated from the
+Android-specific packaging work.
 
-**Next steps:**
+---
 
-- Turn the pinned patch sets into a normal, automated Android product flavor.
-- Run skirmish/replay soak tests and measure memory growth from RGBA expansion.
-- Validate suspend/resume, thermal throttling, and repeated app restarts.
-- Add runtime GPU/driver selection while proving the Adreno lane is unchanged.
-- Keep collecting extended validation results across more missions and devices.
+## Parked — SwiftShader software rasteriser
 
-## 8. Audio: OpenAL initializes but produces no sound (all Android devices)
+The original plan for Mali devices was to put SwiftShader in front of DXVK. That
+was superseded: DXVK Native 1.9.2b runs on the real Mali driver and plays the
+game, which is strictly better than a software rasteriser measured at ~1 FPS in
+menus.
 
-**Why:** Pre-existing gap, unrelated to the TCL/SwiftShader work, present since the
-first working Android build. Not investigated this session.
-
-**Plan:** Needs its own investigation into the Oboe backend / OpenAL routing on
-Android — out of scope for the current TCL effort but tracked here so it isn't lost.
+The SwiftShader work is not in any shipped build. The findings are kept in
+[Bugs](Bugs) — falsely-advertised Vulkan capabilities, the binary-patch
+integration, the performance measurements — because they are real and would
+matter if the path is ever revived for a device DXVK Native cannot reach. Do not
+treat those entries as current work.
